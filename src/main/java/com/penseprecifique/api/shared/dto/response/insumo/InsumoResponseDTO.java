@@ -28,5 +28,8 @@ public record InsumoResponseDTO(
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
         // #590/RN-NOVA-39 (V0.15.0)
-        RegraPrecoReferencia regraPrecoReferencia
+        RegraPrecoReferencia regraPrecoReferencia,
+        // V0.16.0 (#687, RN-NOVA-18) — rascunho e custo vindo da nota ("proposto, a revisar").
+        boolean rascunho,
+        boolean custoProposto
 ) {}
