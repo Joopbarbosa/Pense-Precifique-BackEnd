@@ -752,4 +752,99 @@ class OrcamentoPagamentoFinanceiroIT {
         assertValor("100.00", r.getValorMultaBruta());
         assertValor("200.00", lancamentos.findByOrcamentoIdAndSubtipo(id, SubtipoLancamento.ESTORNO_SINAL).get(0).getValorTotal());
     }
+
+    // --------------------------------------------------------------------------------------------- PP-708 (RN-NOVA-43, RN-NOVA-60)
+
+    @Autowired com.penseprecifique.api.financeiro.ParcelaFinanceiraService parcelaFinanceiraService;
+
+    @Test
+    void parcelaEmAbertoDeOrcamentoExpoeAFormaCombinadaEABaixadaNao() {
+        UUID id = enviado(false);
+        aprovar(id, pagamento(false, null)); // combinada = Pix, uma parcela TOTAL em aberto
+        UUID parcelaTotal = parcela(id, PapelParcela.TOTAL).id();
+        var aberta = parcelaFinanceiraService.buscar(parcelaTotal);
+        assertEquals(pix.getId(), aberta.metodoCombinadoId());
+        assertNull(aberta.metodoPagamentoId());
+        // recebe em Dinheiro (forma recebida diferente da combinada)
+        orcamentoService.receberParcela(financeiro.orcamentoDaParcela(parcelaTotal).orElseThrow(), null, dinheiro.getId());
+        var baixada = parcelaFinanceiraService.buscar(parcelaTotal);
+        assertNull(baixada.metodoCombinadoId());
+        assertEquals(dinheiro.getId(), baixada.metodoPagamentoId());
+    }
+
+    @Test
+    void parcelaDeContaAvulsaNaoTemFormaCombinada() {
+        var l = financeiro.criar(new com.penseprecifique.api.financeiro.NovoLancamento(
+                com.penseprecifique.api.financeiro.TipoLancamento.A_RECEBER, "Avulsa", com.penseprecifique.api.financeiro.OrigemLancamento.AVULSO,
+                null, null, List.of(new com.penseprecifique.api.financeiro.NovaParcela(new BigDecimal("10.00"), LocalDate.now().plusDays(3), null)),
+                null, null));
+        var ps = parcelaRepository.findByLancamentoIdOrderByNumeroAsc(l.getId());
+        assertNull(parcelaFinanceiraService.buscar(ps.get(0).getId()).metodoCombinadoId());
+    }
+
+    @Test
+    void parcelaMultaEmAbertoNaoTemFormaCombinada() {
+        UUID id = enviado(true);
+        aprovarComSinalAteEmProducao(id, "120.00");
+        AvancaStatusRequest r = cancelamento();
+        r.setPercentualMulta(new BigDecimal("50"));
+        orcamentoService.cancelar(id, r);
+        var multa = parcelaRepository.findByLancamentoIdOrderByNumeroAsc(lancamentoDoOrcamento(id).getId()).stream()
+                .filter(x -> x.getPapel() == PapelParcela.MULTA).findFirst().orElseThrow();
+        assertNull(parcelaFinanceiraService.buscar(multa.getId()).metodoCombinadoId());
+    }
+
+    @Test
+    void estornoDoPagoSaiPelaFormaRecebidaENaoPelaCombinada() {
+        UUID id = enviado(false);
+        aprovar(id, pagamento(false, null)); // combinada = Pix
+        AvancaStatusRequest recebi = new AvancaStatusRequest();
+        recebi.setMetodoRecebidoId(dinheiro.getId()); // recebida = Dinheiro
+        orcamentoService.avancarStatus(id, recebi);
+        assertEquals(StatusOrcamento.PAGO, status(id));
+        orcamentoService.cancelar(id, cancelarPago(true, false));
+        Lancamento estorno = lancamentos.findByOrcamentoIdAndSubtipo(id, SubtipoLancamento.ESTORNO_SINAL).get(0);
+        var p = parcelaRepository.findByLancamentoIdOrderByNumeroAsc(estorno.getId()).get(0);
+        assertEquals(dinheiro.getId(), p.getMetodoPagamento().getId());
+    }
+
+    @Test
+    void estornoDoSinalSaiPelaFormaRecebidaDoSinal() {
+        UUID id = enviado(true);
+        aprovar(id, pagamento(true, "90.00")); // combinada = Pix
+        avancar(id);
+        receberSinal(id, dinheiro.getId()); // sinal recebido em Dinheiro
+        AvancaStatusRequest r = cancelamento();
+        r.setEstornarSinal(true);
+        r.setDataEstornoSinal(LocalDateTime.now());
+        orcamentoService.cancelar(id, r);
+        Lancamento estorno = lancamentos.findByOrcamentoIdAndSubtipo(id, SubtipoLancamento.ESTORNO_SINAL).get(0);
+        var p = parcelaRepository.findByLancamentoIdOrderByNumeroAsc(estorno.getId()).get(0);
+        assertEquals(dinheiro.getId(), p.getMetodoPagamento().getId());
+    }
+
+    @Test
+    void reciboUsaAFormaRecebidaMesmoDiferenteDaCombinadaERecebimentoNaoSeDesfaz() {
+        UUID id = enviado(false);
+        aprovar(id, pagamento(false, null));
+        UUID parcelaTotal = parcela(id, PapelParcela.TOTAL).id();
+        orcamentoService.receberParcela(financeiro.orcamentoDaParcela(parcelaTotal).orElseThrow(), null, dinheiro.getId());
+        assertEquals(dinheiro.getId(), recibos.findByOrcamentoId(id).orElseThrow().getMetodoPagamento().getId());
+        // RN-NOVA-60 (a confirmar): sem "Desfazer" de recebimento de orçamento; só o estorno corrige
+        BusinessException e = assertThrows(BusinessException.class, () -> financeiro.desfazerBaixa(parcelaTotal));
+        assertEquals("O recibo já foi emitido; use o estorno do orçamento.", e.getMessage());
+        assertEquals(SituacaoParcela.BAIXADA, parcela(id, PapelParcela.TOTAL).situacao());
+    }
+
+    @Test
+    void formaRecebidaDeOutraEmpresaOuInativaERecusadaENadaMuda() {
+        UUID id = enviado(false);
+        aprovar(id, pagamento(false, null));
+        UUID parcelaTotal = parcela(id, PapelParcela.TOTAL).id();
+        var ref = financeiro.orcamentoDaParcela(parcelaTotal).orElseThrow();
+        assertThrows(RuntimeException.class, () -> orcamentoService.receberParcela(ref, null, UUID.randomUUID()));
+        assertEquals(StatusOrcamento.FINALIZADO, status(id));
+        assertEquals(SituacaoParcela.EM_ABERTO, parcela(id, PapelParcela.TOTAL).situacao());
+        assertTrue(recibos.findByOrcamentoId(id).isEmpty());
+    }
 }

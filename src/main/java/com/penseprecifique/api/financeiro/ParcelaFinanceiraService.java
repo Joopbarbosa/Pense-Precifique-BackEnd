@@ -146,7 +146,17 @@ public class ParcelaFinanceiraService {
                 p.getNumero(), totalParcelas, p.getValor(), p.getVencimento(), p.getSituacao(), exibida, atraso, rotulo,
                 p.getDataBaixa(), m == null ? null : m.getId(),
                 m == null ? null : (m.getNome() != null ? m.getNome() : m.getTipo().name()), p.getOrigemBaixa(),
-                l.getCategoria() == null ? null : l.getCategoria().getId(), l.getCategoria() == null ? null : l.getCategoria().getNome(), l.isForaProjecao(), p.getPapel(), l.getSubtipo());
+                l.getCategoria() == null ? null : l.getCategoria().getId(), l.getCategoria() == null ? null : l.getCategoria().getNome(), l.isForaProjecao(), p.getPapel(), l.getSubtipo(), metodoCombinadoId(p, l));
+    }
+
+    /** PP-708 — forma combinada do orçamento, só para parcela Em aberto de Sinal/Saldo/Total (RN-NOVA-43). */
+    private static UUID metodoCombinadoId(Parcela p, Lancamento l) {
+        if (p.getSituacao() != SituacaoParcela.EM_ABERTO || l.getOrcamento() == null || l.getSubtipo() != null
+                || p.getPapel() == null || p.getPapel() == PapelParcela.MULTA) {
+            return null;
+        }
+        MetodoPagamentoConfiguravel combinado = l.getOrcamento().getMetodoPagamento();
+        return combinado == null ? null : combinado.getId();
     }
 
     private UUID usuarioId() {
