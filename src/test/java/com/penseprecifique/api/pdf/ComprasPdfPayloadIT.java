@@ -99,7 +99,7 @@ class ComprasPdfPayloadIT {
         assertFalse(p.getDocumento().isMultiplosFornecedores());
         assertEquals("Pago — Pix", p.getDocumento().getPagamento());
         assertEquals("R$ 15,63", p.getDocumento().getTotal());
-        assertEquals("1.250 fl", p.getDocumento().getItens().get(0).getQuantidade());
+        assertEquals("1.250,00 fl", p.getDocumento().getItens().get(0).getQuantidade());
         assertEquals("R$ 0,01", p.getDocumento().getItens().get(0).getPrecoUnitario());
         assertEquals("Entrega na terça.", p.getDocumento().getObservacoes());
         assertNull(p.getDocumento().getObservacaoCancelamento());
@@ -114,7 +114,7 @@ class ComprasPdfPayloadIT {
         assertEquals("RASCUNHO", p.getDocumento().getStatusCodigo());
         assertEquals("Vários fornecedores", p.getDocumento().getFornecedor());
         assertEquals("Não pago", p.getDocumento().getPagamento());
-        assertEquals("2,5 fl", p.getDocumento().getItens().get(0).getQuantidade());
+        assertEquals("2,50 fl", p.getDocumento().getItens().get(0).getQuantidade());
         assertEquals("—", p.getDocumento().getItens().get(0).getPrecoTotal());
         assertEquals("—", p.getDocumento().getItens().get(0).getPrecoUnitario());
         assertEquals("R$ 0,00", p.getDocumento().getTotal());
@@ -147,7 +147,7 @@ class ComprasPdfPayloadIT {
         List<PdfMicroservicoDocumentoListaComprasPayload.Grupo> grupos = p.getDocumento().getGrupos();
         assertEquals(List.of("Atacado Arte", "Papelaria Central", "Sem fornecedor"),
                 grupos.stream().map(PdfMicroservicoDocumentoListaComprasPayload.Grupo::getFornecedor).toList());
-        assertEquals("2,5", grupos.get(2).getItens().get(0).getQuantidade());
+        assertEquals("2,50", grupos.get(2).getItens().get(0).getQuantidade());
         assertNull(grupos.get(2).getItens().get(0).getPrecoReferencia());
         assertEquals("fl", grupos.get(0).getItens().get(0).getUnidade());
     }
