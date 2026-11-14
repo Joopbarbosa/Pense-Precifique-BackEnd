@@ -12,13 +12,10 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import com.penseprecifique.api.shared.texto.FormatoNumero;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
