@@ -73,6 +73,7 @@ class ReciboCaixaPdfHttpIT {
     @Autowired VendaCaixaService vendaCaixaService;
     @Autowired VendaCaixaRepository vendaRepository;
     @Autowired MetodoPagamentoConfiguravelService metodos;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final ObjectMapper json = new ObjectMapper();
 
     @BeforeEach
@@ -123,8 +124,25 @@ class ReciboCaixaPdfHttpIT {
         assertEquals("Dinheiro", doc.get("pagamentos").get(0).get("metodo").asText());
         assertEquals("R$ 50,00", doc.get("pagamentos").get(0).get("valor").asText());
         assertEquals("Laço pequeno", doc.get("itens").get(0).get("nomeProduto").asText());
-        assertEquals("2", doc.get("itens").get(0).get("quantidade").asText());
+        assertEquals("2,00", doc.get("itens").get(0).get("quantidade").asText());
         assertEquals("Ateliê da Ana", json.readTree(corpo).get("empresa").get("nome").asText());
+    }
+
+    /** PP-695 / CEN-NOVO-86: venda antiga com quantidade de 3 casas (1,125) sai com 2 casas no recibo (1,13). */
+    @Test
+    void quantidadeHistoricaDe3CasasSaiComDuasCasasNoRecibo() throws Exception {
+        Conta c = registrar("recibo-historico");
+        VendaCaixaResponseDTO venda = vender(c, true);
+        jdbc.update("update venda_caixa_item set quantidade = 1.125 where venda_caixa_id = ?", venda.id());
+        MvcResult r = mvc.perform(get("/caixa/vendas/" + venda.id() + "/recibo").header("Authorization", "Bearer " + c.token())).andReturn();
+
+        assertEquals(200, r.getResponse().getStatus());
+        String corpo = wireMock.findAll(postRequestedFor(urlPathMatching("/render/recibo-caixa/.*"))).get(0).getBodyAsString();
+        JsonNode doc = json.readTree(corpo).get("documento");
+        assertEquals("1,13", doc.get("itens").get(0).get("quantidade").asText());
+        // o valor de origem não muda: só a exibição arredonda
+        assertEquals(0, new BigDecimal("1.125").compareTo(jdbc.queryForObject(
+                "select quantidade from venda_caixa_item where venda_caixa_id = ?", BigDecimal.class, venda.id())));
     }
 
     @Test
