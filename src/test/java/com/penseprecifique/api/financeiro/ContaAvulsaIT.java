@@ -78,6 +78,31 @@ class ContaAvulsaIT {
         assertEquals(SituacaoLancamento.ATIVO, parcial.getSituacao());
     }
 
+    /** PP-718: reenviar o mesmo vencimento da ocorrência não pode rebasear a série (RN-NOVA-15: nunca encadear a partir da data anterior). */
+    @Test
+    void editarSeguintesComMesmoVencimentoMantemODia31DaSerie() {
+        entrar();
+        Lancamento l = service.criarContaAvulsa(pedido("50.00", LocalDate.of(2027, 1, 31), 3));
+        List<Parcela> ps = parcelas.findByLancamentoIdOrderByNumeroAsc(l.getId());
+        service.editarOcorrencia(ps.get(1).getId(),
+                new EditarOcorrenciaRequest(null, new BigDecimal("60.00"), ps.get(1).getVencimento(), null, null), true);
+        List<Parcela> depois = parcelas.findByLancamentoIdOrderByNumeroAsc(l.getId());
+        assertEquals(List.of(LocalDate.of(2027, 1, 31), LocalDate.of(2027, 2, 28), LocalDate.of(2027, 3, 31)),
+                depois.stream().map(Parcela::getVencimento).toList());
+        assertEquals(new BigDecimal("60.00"), depois.get(2).getValor());
+    }
+
+    @Test
+    void editarSeguintesComVencimentoNovoRebaseiaApenasDaOcorrenciaEditadaEmDiante() {
+        entrar();
+        Lancamento l = service.criarContaAvulsa(pedido("50.00", LocalDate.of(2027, 1, 31), 3));
+        List<Parcela> ps = parcelas.findByLancamentoIdOrderByNumeroAsc(l.getId());
+        service.editarOcorrencia(ps.get(1).getId(),
+                new EditarOcorrenciaRequest(null, null, LocalDate.of(2027, 2, 15), null, null), true);
+        assertEquals(List.of(LocalDate.of(2027, 1, 31), LocalDate.of(2027, 2, 15), LocalDate.of(2027, 3, 15)),
+                parcelas.findByLancamentoIdOrderByNumeroAsc(l.getId()).stream().map(Parcela::getVencimento).toList());
+    }
+
     @Test
     void serieJaPagaBaixaSomentePrimeiraOcorrencia() {
         Usuario u = entrar();
