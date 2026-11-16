@@ -192,6 +192,26 @@ class PagamentoOrcamentoValidadorTest {
     }
 
     @Test
+    void pp724_vencimentoDoSaldoAnteriorAoSinalEhRecusadoNoCampo() {
+        var q = req(true);
+        q.setSinalAte(HOJE.plusDays(10));
+        q.setVencimentoSaldo(HOJE.plusDays(5));
+        BusinessException e = falha("100.00", q);
+        assertEquals("vencimentoSaldo", e.getCampo());
+        assertEquals("O vencimento do saldo não pode ser anterior à data limite do sinal.", e.getMessage());
+    }
+
+    @Test
+    void pp724_vencimentoDoSaldoIgualOuPosteriorAoSinalEhAceito() {
+        var q = req(true);
+        q.setSinalAte(HOJE.plusDays(10));
+        q.setVencimentoSaldo(HOJE.plusDays(10));
+        assertEquals(HOJE.plusDays(10), ok("100.00", q).vencimentoSaldo());
+        q.setVencimentoSaldo(HOJE.plusDays(11));
+        assertEquals(HOJE.plusDays(11), ok("100.00", q).vencimentoSaldo());
+    }
+
+    @Test
     void dataDeHojeEhAceita() {
         var q = req(true);
         q.setSinalAte(HOJE);

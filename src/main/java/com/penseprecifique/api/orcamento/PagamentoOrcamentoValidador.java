@@ -86,6 +86,10 @@ public class PagamentoOrcamentoValidador {
         if (geraSaldo) {
             vencimento = request.getVencimentoSaldo() == null ? hoje
                     : validarData(request.getVencimentoSaldo(), "vencimentoSaldo", null, hoje);
+            // PP-724: o saldo informado não vence antes da data limite do sinal (omitido = hoje, regra inalterada)
+            if (temSinal && sinalAte != null && request.getVencimentoSaldo() != null && vencimento.isBefore(sinalAte)) {
+                throw BusinessException.noCampo("vencimentoSaldo", "O vencimento do saldo não pode ser anterior à data limite do sinal.");
+            }
         }
         return new PagamentoOrcamentoValidadoResponse(refMetodo(metodo), temSinal, total, percentual, valorSinal,
                 saldo, geraSaldo, sinalAte, vencimento);
