@@ -148,7 +148,7 @@ class CompromissosOrcamentoIT {
     void sinalAReceberComSinalAteApareceNoDia() {
         seed();
         UUID id = orcamentoService.criar(pedido(true, 10, null, hoje.plusDays(2))).getId();
-        avancar(id, 3); // ENVIADO, APROVADO, AGUARDANDO_SINAL
+        avancar(id, 2); // ENVIADO, AGUARDANDO_SINAL (PP-726)
         List<CompromissoResponse> sinais = doTipo(agenda(hoje, hoje.plusDays(5)), TipoCompromisso.SINAL_A_RECEBER);
         assertEquals(1, sinais.size());
         assertEquals(hoje.plusDays(2), sinais.get(0).dataExibicao());
@@ -163,7 +163,7 @@ class CompromissosOrcamentoIT {
     void semSinalAteOLembreteFicaEmHoje() {
         seed();
         UUID id = orcamentoService.criar(pedido(true, 10, null, null)).getId();
-        avancar(id, 3);
+        avancar(id, 2);
         semSinalAte(id); // desde a V0.19.0 a aprovação exige "Sinal até"; o caso sem data vem de orçamento anterior
         List<CompromissoResponse> sinais = doTipo(agenda(hoje, hoje), TipoCompromisso.SINAL_A_RECEBER);
         assertEquals(1, sinais.size());
@@ -176,7 +176,7 @@ class CompromissosOrcamentoIT {
     void sinalAteVencidoFicaAtrasado() {
         seed();
         UUID id = orcamentoService.criar(pedido(true, 10, null, hoje.plusDays(1))).getId();
-        avancar(id, 3);
+        avancar(id, 2);
         Orcamento o = orcamentoRepository.findById(id).orElseThrow();
         o.setSinalAte(hoje.minusDays(3)); // o tempo passou: a data combinada ficou para trás
         orcamentoRepository.save(o);
@@ -207,7 +207,7 @@ class CompromissosOrcamentoIT {
     void pagarOSinalTiraOLembreteECriaAEntrega() {
         seed();
         UUID id = orcamentoService.criar(pedido(true, 10, null, null)).getId();
-        avancar(id, 3);
+        avancar(id, 2);
         semSinalAte(id); // desde a V0.19.0 a aprovação exige "Sinal até"; o caso sem data vem de orçamento anterior
         assertEquals(1, doTipo(agenda(hoje, hoje), TipoCompromisso.SINAL_A_RECEBER).size());
         avancar(id, 1); // SINAL_PAGO
@@ -222,7 +222,7 @@ class CompromissosOrcamentoIT {
     void saldoComSinalPagoENoDiaDaEntrega() {
         seed();
         UUID id = orcamentoService.criar(pedido(true, 4, null, null)).getId();
-        avancar(id, 6); // ... SINAL_PAGO, EM_PRODUCAO, FINALIZADO
+        avancar(id, 5); // ENVIADO, AGUARDANDO_SINAL, SINAL_PAGO, EM_PRODUCAO, FINALIZADO
         assertEquals("FINALIZADO", orcamentoService.buscarPorId(id).getStatus().name());
         List<CompromissoResponse> saldos = doTipo(agenda(hoje, hoje.plusDays(5)), TipoCompromisso.SALDO_A_RECEBER);
         assertEquals(1, saldos.size());
@@ -240,7 +240,7 @@ class CompromissosOrcamentoIT {
     void sinalPagoEEntregaEntregueContinuamComoConcluidos() {
         seed();
         UUID id = orcamentoService.criar(pedido(true, 4, null, hoje.plusDays(1))).getId();
-        avancar(id, 4); // ENVIADO, APROVADO, AGUARDANDO_SINAL, SINAL_PAGO
+        avancar(id, 3); // ENVIADO, AGUARDANDO_SINAL, SINAL_PAGO
         assertEquals("SINAL_PAGO", orcamentoService.buscarPorId(id).getStatus().name());
         List<CompromissoResponse> sinais = doTipo(agenda(hoje, hoje.plusDays(5)), TipoCompromisso.SINAL_A_RECEBER);
         assertEquals(1, sinais.size());
