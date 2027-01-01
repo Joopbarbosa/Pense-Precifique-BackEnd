@@ -194,7 +194,6 @@ class OrcamentoDuplicarIT {
         AprovacaoTeste.avancar(orcamentoService, original.getId(), new AvancaStatusRequest()); // ENVIADO -> APROVADO
         AvancaStatusRequest sinalReq = new AvancaStatusRequest();
         sinalReq.setMetodoSinalRecebidoId(MetodosPagamentoTeste.pix(metodoPagamentoRepository, usuario).getId());
-        AprovacaoTeste.avancar(orcamentoService, original.getId(), sinalReq); // APROVADO -> AGUARDANDO_SINAL
         AprovacaoTeste.avancar(orcamentoService, original.getId(), sinalReq); // AGUARDANDO_SINAL -> SINAL_PAGO
         // Vínculo com produção que termina FINALIZADA — RN-NOVA-6 (vínculo obrigatório) foi
         // removida em P-B017, este vínculo não é mais pré-requisito. vincularProducao() só aceita

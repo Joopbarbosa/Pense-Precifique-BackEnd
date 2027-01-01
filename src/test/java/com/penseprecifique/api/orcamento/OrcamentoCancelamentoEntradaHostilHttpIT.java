@@ -85,7 +85,6 @@ class OrcamentoCancelamentoEntradaHostilHttpIT {
         AvancaStatusRequest sinal = new AvancaStatusRequest();
         sinal.setMetodoSinalRecebidoId(MetodosPagamentoTeste.pix(metodos, usuario).getId());
         AprovacaoTeste.avancar(orcamentoService, orcamentoId, sinal);
-        AprovacaoTeste.avancar(orcamentoService, orcamentoId, sinal);
         assertEquals("SINAL_PAGO", statusAtual());
     }
 

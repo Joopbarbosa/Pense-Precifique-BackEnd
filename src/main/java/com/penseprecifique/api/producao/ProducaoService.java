@@ -1,6 +1,7 @@
 package com.penseprecifique.api.producao;
 
 import java.time.Clock;
+import com.penseprecifique.api.shared.texto.FormatoNumero;
 import com.penseprecifique.api.shared.domain.entity.FichaTecnicaItem;
 import com.penseprecifique.api.shared.domain.entity.HistoricoStatusProducao;
 import com.penseprecifique.api.shared.domain.entity.Insumo;
@@ -464,7 +465,7 @@ public class ProducaoService {
 
             if (consumidoReal.compareTo(original) > 0) {
                 throw new BusinessException("Quantidade consumida de " + nome
-                        + " não pode ser maior que a quantidade baixada originalmente (" + original + ")");
+                        + " não pode ser maior que a quantidade baixada originalmente (" + FormatoNumero.numero2(original) + ")");
             }
 
             BigDecimal diferenca = original.subtract(consumidoReal);
@@ -862,8 +863,8 @@ public class ProducaoService {
             BigDecimal perda = perdasPorProduto.getOrDefault(produto.getId(), BigDecimal.ZERO);
 
             if (perda.compareTo(planejada) > 0) {
-                throw new BusinessException("Quantidade perdida de " + produto.getNome() + " (" + perda
-                        + ") não pode ser maior que a quantidade planejada (" + planejada + ")");
+                throw new BusinessException("Quantidade perdida de " + produto.getNome() + " (" + FormatoNumero.numero2(perda)
+                        + ") não pode ser maior que a quantidade planejada (" + FormatoNumero.numero2(planejada) + ")");
             }
 
             producaoProduto.setQuantidadePerdida(perda);
@@ -1737,7 +1738,7 @@ public class ProducaoService {
         BigDecimal rendimento = produto.getRendimento();
         if (quantidadeInformada.remainder(rendimento).compareTo(BigDecimal.ZERO) != 0) {
             throw new BusinessException("Produto " + produto.getNome()
-                    + " exige quantidade em múltiplos de " + rendimento + " unidades");
+                    + " exige quantidade em múltiplos de " + FormatoNumero.numero2(rendimento) + " unidades");
         }
 
         BigDecimal multiploMaximoPermitido = null;
@@ -1764,7 +1765,7 @@ public class ProducaoService {
             BigDecimal quantidadeMaxima = multiploMaximoPermitido.multiply(rendimento);
             if (quantidadeInformada.compareTo(quantidadeMaxima) > 0) {
                 throw new BusinessException("Produto " + produto.getNome()
-                        + ": quantidade máxima permitida é " + quantidadeMaxima
+                        + ": quantidade máxima permitida é " + FormatoNumero.numero2(quantidadeMaxima)
                         + " unidades, limitado pelo estoque de " + insumoLimitante);
             }
         }

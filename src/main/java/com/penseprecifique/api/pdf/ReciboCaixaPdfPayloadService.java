@@ -28,11 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
+import com.penseprecifique.api.shared.texto.FormatoNumero;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -47,8 +45,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ReciboCaixaPdfPayloadService {
 
-    private static final DecimalFormat MOEDA = new DecimalFormat("#,##0.00", new DecimalFormatSymbols(Locale.of("pt", "BR")));
-    private static final DecimalFormat QUANTIDADE = new DecimalFormat("#,##0.##", new DecimalFormatSymbols(Locale.of("pt", "BR")));
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final VendaCaixaRepository vendaCaixaRepository;
@@ -105,7 +101,7 @@ public class ReciboCaixaPdfPayloadService {
         return PdfMicroservicoItemPayload.builder()
                 .nomeProduto(nome)
                 .customizacoes(custom)
-                .quantidade(QUANTIDADE.format(i.getQuantidade()))
+                .quantidade(FormatoNumero.numero2(i.getQuantidade()))
                 .precoUnitario(moeda(i.getPrecoUnitario()))
                 .subtotal(moeda(i.getSubtotal()))
                 .build();
@@ -130,7 +126,7 @@ public class ReciboCaixaPdfPayloadService {
     }
 
     private static String moeda(BigDecimal valor) {
-        return "R$ " + MOEDA.format(valor.setScale(2, RoundingMode.HALF_UP));
+        return FormatoNumero.moeda2(valor);
     }
 
     private UUID getUsuarioId() {

@@ -154,7 +154,7 @@ class OrcamentoAtalhoAprovacaoDiretaIT {
         Object resultado = AprovacaoTeste.avancar(orcamentoService, id, new AvancaStatusRequest());
 
         OrcamentoDetalheResponse detalhe = assertInstanceOf(OrcamentoDetalheResponse.class, resultado);
-        assertEquals(StatusOrcamento.APROVADO, detalhe.getStatus());
+        assertEquals(StatusOrcamento.AGUARDANDO_SINAL, detalhe.getStatus()); // PP-726
 
         Produto inalterado = produtoRepository.findById(produto.getId()).orElseThrow();
         assertEquals(0, new BigDecimal("100").compareTo(inalterado.getEstoqueAtual()), "atalho não deve baixar estoque");

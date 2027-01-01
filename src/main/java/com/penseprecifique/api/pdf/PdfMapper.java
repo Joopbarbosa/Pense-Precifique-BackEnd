@@ -5,6 +5,7 @@ import com.penseprecifique.api.shared.domain.entity.MetodoPagamentoConfiguravel;
 import com.penseprecifique.api.shared.domain.enums.StatusOrcamento;
 import com.penseprecifique.api.shared.domain.enums.TipoDesconto;
 import com.penseprecifique.api.shared.dto.pdf.*;
+import com.penseprecifique.api.shared.texto.FormatoNumero;
 import org.springframework.stereotype.Component;
 
 import com.penseprecifique.api.financeiro.PapelParcela;
@@ -14,12 +15,9 @@ import com.penseprecifique.api.financeiro.SituacaoParcela;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Optional;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -28,11 +26,6 @@ import java.util.stream.Collectors;
 public class PdfMapper {
 
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final DecimalFormat MOEDA_FORMATTER =
-        new DecimalFormat("#,##0.00", new DecimalFormatSymbols(Locale.of("pt", "BR")));
-    // #545/#547 (V0.15.0) — quantidade com fração: sem zeros inúteis à direita.
-    private static final DecimalFormat QUANTIDADE_FORMATTER =
-        new DecimalFormat("#,##0.####", new DecimalFormatSymbols(Locale.of("pt", "BR")));
 
     public OrcamentoPdfData toOrcamentoPdfData(Orcamento orc, Empresa empresa, List<OrcamentoItem> itens,
             Map<UUID, List<OrcamentoItemCustomizacao>> customizacoesPorItem) {
@@ -466,7 +459,7 @@ public class PdfMapper {
         if (valor == null) {
             return "—";
         }
-        return "R$ " + MOEDA_FORMATTER.format(valor);
+        return FormatoNumero.moeda2(valor);
     }
 
     /** V0.19.0 (#1185, DT-NOVA-8): o método vem de Configurações; sem método (orçamento ainda não aprovado) o PDF
@@ -711,7 +704,7 @@ public class PdfMapper {
                 .map(i -> PdfMicroservicoDocumentoListaComprasPayload.Item.builder()
                     .insumo(i.getInsumoNome())
                     .unidade(i.getUnidade())
-                    .quantidade(i.getQuantidade() != null ? QUANTIDADE_FORMATTER.format(i.getQuantidade()) : "—")
+                    .quantidade(i.getQuantidade() != null ? FormatoNumero.numero2(i.getQuantidade()) : "—")
                     .precoReferencia(i.getPrecoReferencia() != null ? formatarMoedaUnitaria(i.getPrecoReferencia()) : null)
                     .build())
                 .toList())
@@ -749,14 +742,14 @@ public class PdfMapper {
      * a partir de 5 (0,0153 → R$ 0,02). O cálculo continua com 4 casas; só a exibição arredonda.
      */
     private String formatarMoedaUnitaria(BigDecimal valor) {
-        return valor == null ? "—" : "R$ " + MOEDA_FORMATTER.format(valor.setScale(2, java.math.RoundingMode.HALF_UP));
+        return valor == null ? "—" : FormatoNumero.moeda2(valor);
     }
 
     private String formatarQuantidade(BigDecimal quantidade, String unidade) {
         if (quantidade == null) {
             return "—";
         }
-        String q = QUANTIDADE_FORMATTER.format(quantidade);
+        String q = FormatoNumero.numero2(quantidade);
         return unidade != null ? q + " " + unidade : q;
     }
 }

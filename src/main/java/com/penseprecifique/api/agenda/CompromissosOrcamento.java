@@ -11,13 +11,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
+import com.penseprecifique.api.shared.texto.FormatoNumero;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -126,7 +124,6 @@ public class CompromissosOrcamento implements FonteCompromissos {
 
     /** "R$ 1.234,50" — sem espaço especial, para o texto sair igual em qualquer JVM. */
     static String reais(BigDecimal valor) {
-        DecimalFormat formato = new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.of("pt", "BR")));
-        return "R$ " + formato.format(valor);
+        return FormatoNumero.moeda2(valor);
     }
 }

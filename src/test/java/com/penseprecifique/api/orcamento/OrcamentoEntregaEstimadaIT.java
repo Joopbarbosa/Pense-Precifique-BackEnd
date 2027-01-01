@@ -89,7 +89,6 @@ class OrcamentoEntregaEstimadaIT {
         sinal.setMetodoSinalRecebidoId(MetodosPagamentoTeste.pix(metodoPagamentoRepository, usuario).getId());
         avancar(id, new AvancaStatusRequest()); // RASCUNHO -> ENVIADO
         avancar(id, new AvancaStatusRequest()); // ENVIADO -> APROVADO
-        avancar(id, sinal); // APROVADO -> AGUARDANDO_SINAL
         assertNull(orcamentoService.buscarPorId(id).getDataEntregaEstimada());
 
         avancar(id, sinal); // AGUARDANDO_SINAL -> SINAL_PAGO

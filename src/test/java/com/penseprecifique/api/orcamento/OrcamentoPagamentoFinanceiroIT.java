@@ -185,7 +185,6 @@ class OrcamentoPagamentoFinanceiroIT {
 
     private void aprovarComSinalAteEmProducao(UUID id, String sinal) {
         aprovar(id, pagamento(true, sinal));
-        avancar(id);                 // APROVADO -> AGUARDANDO_SINAL
         receberSinal(id, pix.getId()); // AGUARDANDO_SINAL -> SINAL_PAGO
         vincularProducao(id);
         avancar(id);                 // SINAL_PAGO -> EM_PRODUCAO
@@ -208,7 +207,7 @@ class OrcamentoPagamentoFinanceiroIT {
         UUID id = enviado(true);
         aprovar(id, pagamento(true, "90.00"));
         OrcamentoDetalheResponse d = orcamentoService.buscarPorId(id);
-        assertEquals(StatusOrcamento.APROVADO, d.getStatus());
+        assertEquals(StatusOrcamento.AGUARDANDO_SINAL, d.getStatus()); // PP-726: aprovar com sinal já aguarda o sinal
         assertTrue(d.isSinalAtivo());
         assertValor("90.00", d.getValorSinal());
         assertEquals(pix.getId(), d.getMetodoPagamento().id());
@@ -229,7 +228,6 @@ class OrcamentoPagamentoFinanceiroIT {
         aprovar(id, pagamento(true, "300.00"));
         assertEquals(1, parcelas(id).size());
         assertEquals(PapelParcela.SINAL, parcelas(id).get(0).papel());
-        avancar(id); // APROVADO -> AGUARDANDO_SINAL
         receberSinal(id, pix.getId());
         OrcamentoDetalheResponse d = orcamentoService.buscarPorId(id);
         assertEquals(StatusOrcamento.PAGO, d.getStatus());
@@ -253,7 +251,7 @@ class OrcamentoPagamentoFinanceiroIT {
     void comSinalNaoUsaOAtalhoMesmoSemPrazo() {
         UUID id = enviado(false);
         aprovar(id, pagamento(true, "100.00"));
-        assertEquals(StatusOrcamento.APROVADO, status(id));
+        assertEquals(StatusOrcamento.AGUARDANDO_SINAL, status(id));
     }
 
     @Test
@@ -307,7 +305,6 @@ class OrcamentoPagamentoFinanceiroIT {
     void receberPelaTelaDoFinanceiroExecutaATransicaoDoOrcamento() {
         UUID id = enviado(true);
         aprovar(id, pagamento(true, "90.00"));
-        avancar(id); // AGUARDANDO_SINAL
         UUID parcelaSinal = parcela(id, PapelParcela.SINAL).id();
         OrcamentoDaParcela ref = financeiro.orcamentoDaParcela(parcelaSinal).orElseThrow();
         orcamentoService.receberParcela(ref, null, dinheiro.getId());
@@ -391,7 +388,6 @@ class OrcamentoPagamentoFinanceiroIT {
     void removerOSinalEmAguardandoSinalLevaAEmProducao() {
         UUID id = enviado(true);
         aprovar(id, pagamento(true, "90.00"));
-        avancar(id); // AGUARDANDO_SINAL
         orcamentoService.alterarPagamento(id, pagamento(false, null));
         assertEquals(StatusOrcamento.EM_PRODUCAO, status(id));
         assertFalse(orcamentos.findById(id).orElseThrow().getSinalAtivo());
@@ -430,7 +426,6 @@ class OrcamentoPagamentoFinanceiroIT {
     void cancelarComSinalRecebidoSemEstornoMantemSinalRecebidoELancamentoCancelado() {
         UUID id = enviado(true);
         aprovar(id, pagamento(true, "90.00"));
-        avancar(id);
         receberSinal(id, pix.getId());
         orcamentoService.cancelar(id, cancelamento());
         assertEquals(SituacaoParcela.BAIXADA, parcela(id, PapelParcela.SINAL).situacao());
@@ -445,7 +440,6 @@ class OrcamentoPagamentoFinanceiroIT {
     void estornoDoSinalViraUmaSaidaPagaUmaSoVezSemCategoria() {
         UUID id = enviado(true);
         aprovar(id, pagamento(true, "90.00"));
-        avancar(id);
         receberSinal(id, pix.getId());
         AvancaStatusRequest r = cancelamento();
         r.setEstornarSinal(true);
@@ -647,7 +641,6 @@ class OrcamentoPagamentoFinanceiroIT {
     private UUID sinalPago(String preco, String sinal) {
         UUID id = enviado(true, preco);
         aprovar(id, pagamento(true, sinal));
-        avancar(id);
         receberSinal(id, pix.getId());
         assertEquals(StatusOrcamento.SINAL_PAGO, status(id));
         return id;

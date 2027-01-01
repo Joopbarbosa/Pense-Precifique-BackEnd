@@ -105,9 +105,12 @@ public class LancamentoFinanceiroService {
                 && (l.getCategoria() == null || pedido.categoriaId() == null || !l.getCategoria().getId().equals(pedido.categoriaId())))
             l.setCategoria(categoriaService.resolverParaLancamento(usuario.getId(), l.getTipo(), OrigemLancamento.AVULSO, pedido.categoriaId()));
         LocalDate base = pedido.vencimento() == null ? alvo.getVencimento() : pedido.vencimento();
+        // PP-718 (RN-NOVA-15): reenviar o vencimento que a ocorrência já tem não é mudança de data; rebasear a série a
+        // partir de uma ocorrência já ajustada ao fim do mês (28/02) encadearia a data anterior e perderia o dia 31.
+        boolean mudouVencimento = pedido.vencimento() != null && !pedido.vencimento().equals(alvo.getVencimento());
         for (Parcela p : afetadas) {
             if (pedido.valor() != null) p.setValor(pedido.valor().setScale(2));
-            if (pedido.vencimento() != null) {
+            if (mudouVencimento) {
                 LocalDate vencimento = RecorrenciaMensalFinanceira.vencimento(base, p.getNumero() - alvo.getNumero());
                 ValidacaoFinanceira.exigirVencimento(vencimento, "vencimento");
                 p.setVencimento(vencimento);

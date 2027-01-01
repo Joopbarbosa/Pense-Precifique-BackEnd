@@ -945,7 +945,8 @@ public class OrcamentoService {
                     // bloqueio duro (produto sem permitirEstoqueNegativo e insuficiente) — atalho não
                     // se aplica, sem erro (RN-NOVA-2), segue para a transição normal abaixo.
                 }
-                orcamento.setStatus(StatusOrcamento.APROVADO);
+                // PP-726 / RN-NOVA-40: aprovação com sinal segue direto para AGUARDANDO_SINAL (sem passo extra por APROVADO).
+                orcamento.setStatus(pagamentoAprovado.temSinal() ? StatusOrcamento.AGUARDANDO_SINAL : StatusOrcamento.APROVADO);
                 orcamento.setDataAprovacao(LocalDateTime.now(clock));
                 gravarPagamentoDaAprovacao(orcamento, pagamentoAprovado, usuarioId);
                 break;

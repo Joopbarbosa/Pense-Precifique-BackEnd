@@ -18,12 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
+import com.penseprecifique.api.shared.texto.FormatoNumero;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -36,7 +33,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class OrcamentoDescritivoPdfPayloadService {
 
-    private static final DecimalFormat MOEDA = new DecimalFormat("#,##0.00", new DecimalFormatSymbols(Locale.of("pt", "BR")));
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final OrcamentoDescritivoRepository repository;
@@ -88,7 +84,7 @@ public class OrcamentoDescritivoPdfPayloadService {
     }
 
     private static String moeda(BigDecimal valor) {
-        return "R$ " + MOEDA.format(valor.setScale(2, RoundingMode.HALF_UP));
+        return FormatoNumero.moeda2(valor);
     }
 
     private UUID getUsuarioId() {
