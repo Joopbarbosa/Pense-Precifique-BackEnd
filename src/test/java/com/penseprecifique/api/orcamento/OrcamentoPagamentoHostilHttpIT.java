@@ -88,6 +88,7 @@ class OrcamentoPagamentoHostilHttpIT {
     private String tokenOutra;
     private UUID orcamentoId;
     private UUID metodoId;
+    private String emailDona;
 
     private String registrar(String prefixo) throws Exception {
         String email = prefixo + UUID.randomUUID() + "@teste.com";
@@ -105,6 +106,7 @@ class OrcamentoPagamentoHostilHttpIT {
         tokenOutra = registrar("hostil-pag-outra-");
         tokenDona = registrar("hostil-pag-dona-"); // deixa a dona autenticada para montar o cenário
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        emailDona = email;
         Usuario usuario = usuarioRepository.findByEmailAndDeletedAtIsNull(email).orElseThrow();
         Cliente cliente = clienteRepository.save(Cliente.builder().usuario(usuario).numero(1).nome("Cliente").ativa(true).build());
         Produto produto = produtoRepository.save(Produto.builder().usuario(usuario).numero(1).nome("Produto").tipo(TipoProduto.PRODUTO)
@@ -208,5 +210,62 @@ class OrcamentoPagamentoHostilHttpIT {
         int s = mvc.perform(MockMvcRequestBuilders.put("/orcamentos/" + orcamentoId + "/pagamento").contentType(JSON).content("{}"))
                 .andReturn().getResponse().getStatus();
         assertTrue(s == 401 || s == 403, "sem token -> " + s);
+    }
+
+    /** PP-708 — "Recebi" com forma recebida: parcela em aberto expõe a combinada; baixa hostil nunca dá 500 nem muda nada. */
+    @Test
+    void formaRecebidaDoRecebiHostilNunca500EIdDeOutraContaIgual404() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(emailDona, null, List.of()));
+        PagamentoOrcamentoRequest pg = new PagamentoOrcamentoRequest();
+        pg.setMetodoPagamentoId(metodoId);
+        pg.setTemSinal(false);
+        pg.setVencimentoSaldo(LocalDate.now().plusDays(30));
+        AvancaStatusRequest aprova = new AvancaStatusRequest();
+        aprova.setPagamento(pg);
+        orcamentoService.avancarStatus(orcamentoId, aprova);
+        UUID parcelaId = orcamentoService.buscarPorId(orcamentoId).getParcelas().get(0).id();
+        SecurityContextHolder.clearContext();
+
+        // o front pré-seleciona a forma combinada (metodoCombinadoId) e a outra conta nem enxerga a parcela
+        MvcResult minha = enviar(tokenDona, HttpMethod.GET, "/financeiro/parcelas/" + parcelaId, null, null);
+        assertEquals(200, minha.getResponse().getStatus());
+        assertEquals(metodoId.toString(), om.readTree(minha.getResponse().getContentAsString()).path("metodoCombinadoId").asText());
+        MvcResult alheia = enviar(tokenOutra, HttpMethod.GET, "/financeiro/parcelas/" + parcelaId, null, null);
+        MvcResult inexistente = enviar(tokenOutra, HttpMethod.GET, "/financeiro/parcelas/" + UUID.randomUUID(), null, null);
+        assertEquals(404, alheia.getResponse().getStatus());
+        assertEquals(404, inexistente.getResponse().getStatus());
+        assertFalse(alheia.getResponse().getContentAsString().contains(metodoId.toString()));
+
+        String baixa = "/financeiro/parcelas/" + parcelaId + "/baixa";
+        String m = metodoId.toString();
+        String[] corpos = {
+                "", "{", "[]", "null", "\"x\"", "{}", "{\"metodoPagamentoId\":null}", "{\"metodoPagamentoId\":\"abc\"}",
+                "{\"metodoPagamentoId\":123}", "{\"metodoPagamentoId\":\"" + UUID.randomUUID() + "\"}",
+                "{\"metodoPagamentoId\":\"" + m + "\",\"dataBaixa\":\"2999-01-01\"}",
+                "{\"metodoPagamentoId\":\"" + m + "\",\"dataBaixa\":\"1800-01-01\"}",
+                "{\"metodoPagamentoId\":\"" + m + "\",\"dataBaixa\":\"-999999999-01-01\"}",
+                "{\"metodoPagamentoId\":\"" + m + "\",\"dataBaixa\":\"2030-02-31\"}",
+                "{\"metodoPagamentoId\":\"" + m + "\",\"dataBaixa\":99999999999}",
+                "{\"metodoPagamentoId\":\"" + "a".repeat(100_000) + "\"}", "{\"metodoPagamentoId\":\"\\u0000\"}",
+        };
+        List<String> falhas = new ArrayList<>();
+        for (String corpo : corpos) {
+            esperar4xx(falhas, "dona " + corpo.substring(0, Math.min(50, corpo.length())), enviar(tokenDona, HttpMethod.POST, baixa, JSON, corpo));
+        }
+        // forma de outra conta e parcela de outra conta: 4xx, sem 500
+        esperar4xx(falhas, "outra conta baixa", enviar(tokenOutra, HttpMethod.POST, baixa, JSON, "{\"metodoPagamentoId\":\"" + m + "\"}"));
+        esperar4xx(falhas, "text/plain", enviar(tokenDona, HttpMethod.POST, baixa, MediaType.TEXT_PLAIN_VALUE, "x"));
+        esperar4xx(falhas, "sem content-type", enviar(tokenDona, HttpMethod.POST, baixa, null, null));
+        esperar4xx(falhas, "id inválido", enviar(tokenDona, HttpMethod.POST, "/financeiro/parcelas/abc/baixa", JSON, "{}"));
+        esperar4xx(falhas, "desfazer de outra conta", enviar(tokenOutra, HttpMethod.POST, "/financeiro/parcelas/" + parcelaId + "/desfazer-baixa", null, null));
+        assertTrue(falhas.isEmpty(), "falhas: " + falhas);
+        // nada foi recebido; com prazo de produção o saldo só se recebe com o orçamento finalizado (BLOQUEIO 4xx, não 500)
+        assertEquals(StatusOrcamento.APROVADO, orcamentos.findById(orcamentoId).orElseThrow().getStatus());
+        MvcResult cedo = enviar(tokenDona, HttpMethod.POST, baixa, JSON, "{\"metodoPagamentoId\":\"" + m + "\"}");
+        assertEquals(400, cedo.getResponse().getStatus());
+        // "Desfazer" de parcela em aberto: 4xx
+        MvcResult desfaz = enviar(tokenDona, HttpMethod.POST, "/financeiro/parcelas/" + parcelaId + "/desfazer-baixa", null, null);
+        assertTrue(desfaz.getResponse().getStatus() >= 400 && desfaz.getResponse().getStatus() < 500, "desfazer -> " + desfaz.getResponse().getStatus());
+        assertEquals(StatusOrcamento.APROVADO, orcamentos.findById(orcamentoId).orElseThrow().getStatus());
     }
 }

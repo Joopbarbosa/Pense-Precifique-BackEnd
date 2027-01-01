@@ -1769,9 +1769,16 @@ public class OrcamentoService {
         orcamento.setDataCancelamento(now);
         orcamento = orcamentoRepository.save(orcamento);
         if (tocaFinanceiro) {
+            // PP-708 (RN-NOVA-43) — o estorno sai pela forma realmente recebida (a da baixa), nunca pela combinada se houver baixa
             MetodoPagamentoConfiguravel metodoEstorno = orcamento.getMetodoSinalRecebido() != null
                     ? orcamento.getMetodoSinalRecebido() : orcamento.getMetodoPagamento();
-            UUID metodoId = estornoMetodoId != null ? estornoMetodoId : (metodoEstorno == null ? null : metodoEstorno.getId());
+            UUID metodoId = estornoMetodoId;
+            if (metodoId == null) {
+                metodoId = lancamentoFinanceiroService.recebidoDoOrcamento(orcamento).metodoId();
+            }
+            if (metodoId == null && metodoEstorno != null) {
+                metodoId = metodoEstorno.getId();
+            }
             lancamentoFinanceiroService.cancelarDoOrcamento(orcamento, estornoValor, estornoData,
                     metodoId, multaAReceber, LocalDate.now(clock));
         }
