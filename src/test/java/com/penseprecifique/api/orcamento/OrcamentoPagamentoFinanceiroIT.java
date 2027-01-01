@@ -804,8 +804,7 @@ class OrcamentoPagamentoFinanceiroIT {
     @Test
     void estornoDoSinalSaiPelaFormaRecebidaDoSinal() {
         UUID id = enviado(true);
-        aprovar(id, pagamento(true, "90.00")); // combinada = Pix
-        avancar(id);
+        aprovar(id, pagamento(true, "90.00")); // combinada = Pix; vai direto a Aguardando Sinal (PP-726)
         receberSinal(id, dinheiro.getId()); // sinal recebido em Dinheiro
         AvancaStatusRequest r = cancelamento();
         r.setEstornarSinal(true);

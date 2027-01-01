@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -52,6 +53,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
 class ProducaoEditarViaHttpIT {
+
+    // Relativas a hoje: o término não pode ser anterior ao início, que é a data atual.
+    private static final LocalDate TERMINO = LocalDate.now().plusDays(30);
+    private static final LocalDate TERMINO_EDITADO = TERMINO.plusDays(15);
 
     @Autowired MockMvc mockMvc;
     @Autowired UnidadeMedidaRepository unidadeMedidaRepository;
@@ -113,27 +118,27 @@ class ProducaoEditarViaHttpIT {
 
         String bodyCriar = String.format("""
                 {
-                  "dataTerminoPrevista": "2026-12-31",
+                  "dataTerminoPrevista": "%s",
                   "produtos": [
                     {"produtoId": "%s", "quantidade": 1},
                     {"produtoId": "%s", "quantidade": 1},
                     {"produtoId": "%s", "quantidade": 1}
                   ]
                 }
-                """, produtoAId, produtoBId, produtoCId);
+                """, TERMINO, produtoAId, produtoBId, produtoCId);
         ProducaoDetalheResponse criada = perform("POST", "/producoes", token, bodyCriar);
 
         // [A, B, C] -> [A, B]: mantém A e B (mesmo produtoId já persistido), remove C — mesmo
         // cenário coberto por ProducaoEditarMantendoProdutoExistenteIT (P-B010), agora via HTTP real.
         String bodyEditar = String.format("""
                 {
-                  "dataTerminoPrevista": "2027-01-15",
+                  "dataTerminoPrevista": "%s",
                   "produtos": [
                     {"produtoId": "%s", "quantidade": 2},
                     {"produtoId": "%s", "quantidade": 3}
                   ]
                 }
-                """, produtoAId, produtoBId);
+                """, TERMINO_EDITADO, produtoAId, produtoBId);
         ProducaoDetalheResponse editada = perform("PUT", "/producoes/" + criada.getId(), token, bodyEditar);
 
         Map<UUID, BigDecimal> quantidades = quantidadesPorProduto(editada);
@@ -147,12 +152,12 @@ class ProducaoEditarViaHttpIT {
 
         String bodyCriar = String.format("""
                 {
-                  "dataTerminoPrevista": "2026-12-31",
+                  "dataTerminoPrevista": "%s",
                   "produtos": [
                     {"produtoId": "%s", "quantidade": 3}
                   ]
                 }
-                """, produtoId);
+                """, TERMINO, produtoId);
         ProducaoDetalheResponse criada = perform("POST", "/producoes", token, bodyCriar);
 
         // [A] -> [A]: mantém o ÚNICO produto já persistido, só quantidade/data mudam — cenário
@@ -161,16 +166,16 @@ class ProducaoEditarViaHttpIT {
         // produtos simultaneamente).
         String bodyEditar = String.format("""
                 {
-                  "dataTerminoPrevista": "2027-01-15",
+                  "dataTerminoPrevista": "%s",
                   "produtos": [
                     {"produtoId": "%s", "quantidade": 10}
                   ]
                 }
-                """, produtoId);
+                """, TERMINO_EDITADO, produtoId);
         ProducaoDetalheResponse editada = perform("PUT", "/producoes/" + criada.getId(), token, bodyEditar);
 
         assertEquals(Map.of(produtoId, new BigDecimal("10")), quantidadesPorProduto(editada));
-        assertEquals(java.time.LocalDate.of(2027, 1, 15), editada.getDataTerminoPrevista());
+        assertEquals(TERMINO_EDITADO, editada.getDataTerminoPrevista());
     }
 
     private UnidadeMedida unidadeMedida(String sigla) {
